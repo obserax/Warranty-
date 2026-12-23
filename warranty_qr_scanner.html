@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>Warranty QR Scanner</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#26364d;--text:#edf4ff;--muted:#9aacc3;--cyan:#39d5e8;--green:#28c78a;--red:#ff7272}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top right,#162d45 0,#0b1220 48%);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);min-height:100vh;padding:24px}
+main{max-width:900px;margin:auto}.top{margin-bottom:22px}.eyebrow{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:2px}.top h1{margin:5px 0;font-size:clamp(26px,5vw,38px)}.top p{color:var(--muted);margin:0}
+.panel{background:rgba(18,30,48,.94);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 12px 35px #0003}
+h2{font-size:18px;margin:0 0 14px}.scan-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;align-items:start}
+#reader{width:100%;overflow:hidden;border-radius:12px;background:#07101c;min-height:220px}#reader video{border-radius:12px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+button{border:0;border-radius:11px;padding:12px 16px;font-weight:750;font-size:14px;cursor:pointer;color:#06111d;background:var(--cyan)}
+button:disabled{opacity:.4;cursor:not-allowed}.secondary{background:#26374e;color:var(--text)}.warranty{background:var(--green);color:#052116}.nonwarranty{background:var(--red);color:#2a0808}
+input{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#0b1626;color:var(--text);font-size:15px;margin:7px 0 10px}
+label{font-weight:650;color:#c8d7e9}.hint,.muted{color:var(--muted);font-size:13px}
+.result{border:1px dashed #3a506d;border-radius:12px;padding:14px;margin-top:14px;min-height:82px}.result strong{overflow-wrap:anywhere}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.choice button{padding:16px 10px;font-size:16px}
+.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{flex:1;min-width:110px;padding:13px;background:#0b1626;border:1px solid var(--line);border-radius:12px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--muted)}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:700}td:first-child{overflow-wrap:anywhere;max-width:260px}
+.pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:800}.yes{background:#123e32;color:#72efbd}.no{background:#4a2229;color:#ff9ca4}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+@media(max-width:700px){body{padding:15px}.scan-grid{grid-template-columns:1fr}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+ <div class="eyebrow">OBSERA • SERVICE DESK</div>
+ <h1>Warranty QR Scanner</h1>
+ <p>Scan a product QR code, mark its warranty status, and export the records to CSV.</p>
+</header>
+
+<section class="panel">
+ <h2>1. Scan QR code</h2>
+ <div class="scan-grid">
+  <div>
+   <div id="reader"></div>
+   <div class="actions">
+    <button id="startBtn">Start camera</button>
+    <button id="stopBtn" class="secondary" disabled>Stop camera</button>
+   </div>
+   <p class="hint">Allow camera access when prompted. Camera scanning generally requires HTTPS or localhost.</p>
+  </div>
+  <div>
+   <label for="manualCode">Or enter / paste QR data manually</label>
+   <input id="manualCode" placeholder="Enter QR code content">
+   <button id="useManual" class="secondary">Use this code</button>
+   <div class="result" aria-live="polite">
+    <div class="muted">Scanned QR content</div>
+    <strong id="scannedValue">No QR code scanned yet</strong>
+   </div>
+   <div id="classification" hidden>
+    <p><b>2. Select warranty status</b></p>
+    <div class="choice">
+     <button class="warranty" id="warrantyBtn">Warranty</button>
+     <button class="nonwarranty" id="nonWarrantyBtn">Non-warranty</button>
+    </div>
+   </div>
+   <p class="hint" id="message" aria-live="polite"></p>
+  </div>
+ </div>
+</section>
+
+<section class="panel">
+ <h2>Saved records</h2>
+ <div class="stats">
+  <div class="stat"><b id="totalCount">0</b><span>Total scanned</span></div>
+  <div class="stat"><b id="warrantyCount">0</b><span>Warranty</span></div>
+  <div class="stat"><b id="nonWarrantyCount">0</b><span>Non-warranty</span></div>
+ </div>
+ <div class="actions" style="margin:14px 0">
+  <button id="downloadBtn">Download CSV</button>
+  <button id="clearBtn" class="secondary">Clear all records</button>
+ </div>
+ <p class="hint">Records are saved in this browser on this device. Download the CSV regularly to keep a backup or transfer records.</p>
+ <div class="table-wrap">
+  <table>
+   <thead><tr><th>#</th><th>QR content</th><th>Status</th><th>Date &amp; time</th></tr></thead>
+   <tbody id="recordsBody"><tr><td colspan="4" class="muted">No records yet.</td></tr></tbody>
+  </table>
+ </div>
+</section>
+<footer>Warranty QR Scanner • CSV export</footer>
+</main>
+<script>
+(() => {
+ const STORAGE_KEY = 'warrantyQrRecords_v1';
+ let records = [];
+ let currentCode = '';
+ let scanner = null;
+ let isRunning = false;
+ const $ = id => document.getElementById(id);
+
+ try { records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); if (!Array.isArray(records)) records=[]; } catch(e) { records=[]; }
+
+ function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch(e) { $('message').textContent='Could not save locally. Please download the CSV.'; } }
+ function setCode(code) {
+   currentCode = String(code || '').trim();
+   if (!currentCode) return;
+   $('scannedValue').textContent = currentCode;
+   $('manualCode').value = currentCode;
+   $('classification').hidden = false;
+   $('message').textContent = 'Choose Warranty or Non-warranty to save this scan.';
+ }
+ function classify(status) {
+   if (!currentCode) return;
+   records.unshift({code:currentCode,status,scannedAt:new Date().toISOString()});
+   save(); render();
+   $('message').textContent = 'Saved as ' + status + '. Ready for the next scan.';
+   currentCode = '';
+   $('scannedValue').textContent = 'Scan the next QR code';
+   $('classification').hidden = true;
+   $('manualCode').value = '';
+ }
+ function render() {
+   $('totalCount').textContent=records.length;
+   $('warrantyCount').textContent=records.filter(r=>r.status==='Warranty').length;
+   $('nonWarrantyCount').textContent=records.filter(r=>r.status==='Non-warranty').length;
+   const body=$('recordsBody'); body.replaceChildren();
+   if (!records.length) { const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='muted';td.textContent='No records yet.';tr.append(td);body.append(tr);return; }
+   records.forEach((r,i)=>{
+     const tr=document.createElement('tr');
+     [String(records.length-i),r.code,r.status,new Date(r.scannedAt).toLocaleString()].forEach((v,j)=>{
+       const td=document.createElement('td');
+       if(j===2){const span=document.createElement('span');span.className='pill '+(r.status==='Warranty'?'yes':'no');span.textContent=v;td.append(span);}
+       else td.textContent=v;
+       tr.append(td);
+     }); body.append(tr);
+   });
+ }
+ function csvCell(value){return '"'+String(value??'').replace(/"/g,'""')+'"';}
+ function downloadCSV(){
+   if(!records.length){$('message').textContent='There are no records to download yet.';return;}
+   const rows=[['QR Content','Status','Scanned Date & Time'],...records.slice().reverse().map(r=>[r.code,r.status,r.scannedAt])];
+   const csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+   const url=URL.createObjectURL(blob);const a=document.createElement('a');
+   a.href=url;a.download='warranty-scan-records-'+new Date().toISOString().slice(0,10)+'.csv';
+   document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+ }
+ async function startScanner(){
+   if(!window.Html5Qrcode){$('message').textContent='Scanner library did not load. Check your internet connection or use manual entry.';return;}
+   if(!scanner) scanner=new Html5Qrcode('reader');
+   try{
+     await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:240}},
+       decodedText=>{setCode(decodedText); if(navigator.vibrate) navigator.vibrate(80);},
+       ()=>{});
+     isRunning=true;$('startBtn').disabled=true;$('stopBtn').disabled=false;$('message').textContent='Camera is running. Point it at a QR code.';
+   }catch(e){$('message').textContent='Could not start camera: '+(e.message||e)+'. Check camera permission and use HTTPS.';}
+ }
+ async function stopScanner(){
+   if(scanner && isRunning){try{await scanner.stop();}catch(e){} isRunning=false;}
+   $('startBtn').disabled=false;$('stopBtn').disabled=true;
+ }
+ $('startBtn').addEventListener('click',startScanner);
+ $('stopBtn').addEventListener('click',stopScanner);
+ $('useManual').addEventListener('click',()=>setCode($('manualCode').value));
+ $('manualCode').addEventListener('keydown',e=>{if(e.key==='Enter')setCode($('manualCode').value);});
+ $('warrantyBtn').addEventListener('click',()=>classify('Warranty'));
+ $('nonWarrantyBtn').addEventListener('click',()=>classify('Non-warranty'));
+ $('downloadBtn').addEventListener('click',downloadCSV);
+ $('clearBtn').addEventListener('click',()=>{
+   if(!records.length)return;
+   if(confirm('Delete all saved records from this browser? Download the CSV first if you need a backup.')){
+     records=[];save();render();$('message').textContent='All records cleared.';
+   }
+ });
+ render();
+})();
+</script>
+</body>
+</html>
